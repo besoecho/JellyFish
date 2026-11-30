@@ -258,13 +258,13 @@ function addShortcut(info) {
     panelRefresh?.();
 }
 
-function listRow(info, missing = false) {
+function listRow(info, showSource, missing = false) {
     const row = node('div', '', 'jf-row');
     const name = node('div', '', 'jf-row-name');
     appendIcon(name, info.icon || 'fa-solid fa-puzzle-piece');
     name.append(node('span', info.label || info.id));
-    name.append(node('small', sourceLabel(info.source)));
-    if (missing) name.append(node('small', '未检测到原入口'));
+    if (showSource) name.append(node('small', sourceLabel(info.source)));
+    if (missing) name.append(node('small', '未检测到原入口', 'jf-missing'));
     row.append(name);
     return row;
 }
@@ -274,24 +274,29 @@ function openSettings() {
         panel.focus();
         return;
     }
-    panel = node('dialog', '', 'jf-panel');
+    panel = node('dialog', '', 'jf-panel jf-settings-panel');
     panel.setAttribute('aria-labelledby', 'jf-panel-title');
     const header = node('header');
-    const title = node('strong', 'JellyFish');
+    const title = node('strong', '小水母设置');
+    const emblem = node('span', '', 'jf-settings-emblem');
+    emblem.setAttribute('aria-hidden', 'true');
+    emblem.append(node('span', '', 'jf-medusa'));
+    title.prepend(emblem);
     title.id = 'jf-panel-title';
-    const close = node('button', '关闭');
+    const close = node('button', '×');
+    close.setAttribute('aria-label', '关闭');
+    close.title = '关闭';
     close.addEventListener('click', () => panel.close());
     header.append(title, close);
 
     const body = node('section');
-    const selectedTitle = node('h3', '横栏里的快捷功能');
+    const selectedTitle = node('h3', '横栏快捷键');
     const selected = node('div', '', 'jf-list');
     const availableTitle = node('h3', '可添加的功能');
     const available = node('div', '', 'jf-list');
     const refresh = node('button', '刷新列表', 'jf-refresh');
-    const note = node('p', '可添加魔法棒和左下菜单中的可点击功能。调整顺序或删除只会改变 JellyFish，不会修改原功能。', 'jf-note');
     availableTitle.append(refresh);
-    body.append(note, selectedTitle, selected, availableTitle, available);
+    body.append(selectedTitle, selected, availableTitle, available);
     panel.append(header, body);
 
     function renderPanel() {
@@ -300,11 +305,11 @@ function openSettings() {
         selected.replaceChildren();
         available.replaceChildren();
 
-        if (!shortcuts.length) selected.append(node('p', '还没有添加快捷功能。', 'jf-empty'));
+        if (!shortcuts.length) selected.append(node('p', '从下方添加功能，就会出现在横栏。', 'jf-empty'));
         shortcuts.forEach((saved, index) => {
             const original = originalAction(saved);
             const info = original ? actionInfo(original) : saved;
-            const row = listRow(info, !original);
+            const row = listRow(info, true, !original);
             const controls = node('div', '', 'jf-row-actions');
             const up = node('button', '↑');
             up.title = '前移';
@@ -333,7 +338,7 @@ function openSettings() {
             if (!group.length) continue;
             available.append(node('h4', source.label, 'jf-source-title'));
             for (const info of group) {
-                const row = listRow(info);
+                const row = listRow(info, false);
                 const add = node('button', '添加');
                 add.setAttribute('aria-label', `添加 ${info.label}`);
                 add.addEventListener('click', () => addShortcut(info));
