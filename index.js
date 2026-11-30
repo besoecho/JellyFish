@@ -192,13 +192,21 @@ function openFloorPicker() {
     const max = chat ? lastFloor(chat) : -1;
     if (max < 0) return notify('当前聊天还没有楼层。');
     const dialog = node('dialog', '', 'jf-panel jf-floor-picker');
-    dialog.setAttribute('aria-label', '跳转到楼层');
+    const heading = node('h2', '跳转到楼层');
+    heading.id = 'jf-floor-title';
+    dialog.setAttribute('aria-labelledby', heading.id);
+    const emblem = node('span', '', 'jf-medusa');
+    emblem.setAttribute('aria-hidden', 'true');
+    heading.prepend(emblem);
     const form = node('form');
-    const label = node('label', `楼层号（0–${max}）`);
+    const label = node('label', '楼层号');
+    const range = node('small', `0 – ${max}`, 'jf-floor-range');
+    label.append(range);
     const input = node('input');
     input.type = 'text';
     input.inputMode = 'numeric';
     input.pattern = '[0-9]+';
+    input.enterKeyHint = 'go';
     input.required = true;
     input.autofocus = true;
     label.append(input);
@@ -206,7 +214,7 @@ function openFloorPicker() {
     cancel.addEventListener('click', () => dialog.close());
     const submit = node('button', '跳转');
     submit.type = 'submit';
-    form.append(label, cancel, submit);
+    form.append(heading, label, cancel, submit);
     input.addEventListener('input', () => input.setCustomValidity(''));
     form.addEventListener('submit', event => {
         event.preventDefault();
@@ -379,17 +387,23 @@ function init() {
     shortcutHost.setAttribute('aria-label', 'JellyFish 快捷功能');
 
     const jumps = node('div', '', 'jf-jumps');
-    for (const [label, icon, action] of [
-        ['跳转到楼层', 'fa-solid fa-hashtag', openFloorPicker],
-        ['当前楼层回顶', 'fa-solid fa-arrow-up', () => jump(false)],
-        ['当前楼层到底部', 'fa-solid fa-arrow-down', () => jump(true)],
-        ['上一层', 'fa-solid fa-angles-up', () => navigate(-1, true)],
-        ['下一层', 'fa-solid fa-angles-down', () => navigate(1, true)],
+    for (const [label, strokes, action] of [
+        ['跳转到楼层', 'M8 3 6 17 M14 3 12 17 M4 7h13 M3 13h13', openFloorPicker],
+        ['当前楼层回顶', 'M10 16V4 M4.5 9.5 10 4l5.5 5.5', () => jump(false)],
+        ['当前楼层到底部', 'M10 4v12 M4.5 10.5 10 16l5.5-5.5', () => jump(true)],
+        ['上一层', 'M4.5 10 10 4.5l5.5 5.5 M4.5 15.5 10 10l5.5 5.5', () => navigate(-1, true)],
+        ['下一层', 'M4.5 4.5 10 10l5.5-5.5 M4.5 10 10 15.5l5.5-5.5', () => navigate(1, true)],
     ]) {
         const button = node('button');
         button.title = label;
         button.setAttribute('aria-label', label);
-        appendIcon(button, icon);
+        const glyph = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        glyph.setAttribute('viewBox', '0 0 20 20');
+        glyph.setAttribute('aria-hidden', 'true');
+        const path = document.createElementNS(glyph.namespaceURI, 'path');
+        path.setAttribute('d', strokes);
+        glyph.append(path);
+        button.append(glyph);
         button.addEventListener('click', action);
         jumps.append(button);
     }

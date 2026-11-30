@@ -1,6 +1,8 @@
 #jf-bar, .jf-panel {
     --jf-line: var(--SmartThemeBorderColor, #6668);
     --jf-fg: var(--SmartThemeBodyColor, #eee);
+    --jf-mint: color-mix(in srgb, var(--jf-fg) 72%, #54b6ab);
+    --jf-lilac: color-mix(in srgb, var(--jf-fg) 72%, #a28acd);
     color: var(--jf-fg);
     font-family: inherit;
 }
@@ -17,14 +19,10 @@
     padding: 0 3px;
     border-bottom: 1px solid var(--jf-line);
     background-color: var(--jf-surface);
-    /* Leave the centre quiet for labels. Two tide lines and a few bubbles
-       sit in the background, so decoration can never intercept a tap. */
     background-image:
-        radial-gradient(circle at 75% 6px, transparent 1.5px, var(--jf-foam) 1.7px 2.3px, transparent 2.6px),
-        radial-gradient(circle at 77% 12px, var(--jf-foam) 1px, transparent 1.4px),
-        radial-gradient(ellipse 42% 18px at 59% 38px, transparent 96%, var(--jf-foam) 99%, transparent 104%),
-        radial-gradient(ellipse 34% 16px at 88% 34px, transparent 96%, var(--jf-foam) 99%, transparent 104%),
-        linear-gradient(102deg, #77c6c633, #84aeb313 38%, #b4a2d52e);
+        radial-gradient(ellipse 42% 16px at 46% 34px, transparent 96%, var(--jf-foam) 99%, transparent 105%),
+        radial-gradient(ellipse 36% 18px at 70% 36px, transparent 96%, var(--jf-foam) 99%, transparent 105%),
+        linear-gradient(102deg, #79c9c62b, transparent 48%, #b2a0d42e);
     box-shadow: inset 0 1px #ffffff12;
     box-sizing: border-box;
     overflow: hidden;
@@ -147,8 +145,28 @@
     min-width: 25px;
     height: 25px;
     padding: 0;
-    font-size: 12px;
-    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    color: var(--jf-mint);
+}
+
+#jf-bar .jf-jumps button:nth-child(4), #jf-bar .jf-jumps button:nth-child(2) {
+    margin-inline-start: 3px;
+}
+
+#jf-bar .jf-jumps button:nth-last-child(-n+2) {
+    color: var(--jf-lilac);
+}
+
+.jf-jumps svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
 }
 
 .jf-panel {
@@ -327,33 +345,75 @@
 }
 
 .jf-floor-picker {
-    width: min(280px, calc(100vw - 20px));
+    width: min(300px, calc(100vw - 32px));
+    border-radius: 18px;
+    background-image: linear-gradient(125deg, #79c9c618, transparent 42%, #b2a0d415);
 }
 
 .jf-floor-picker form {
-    padding: 16px;
-    text-align: right;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px 8px;
+    padding: 20px;
+}
+
+.jf-floor-picker h2 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: 18px;
+}
+
+.jf-floor-picker .jf-medusa {
+    color: var(--jf-mint);
 }
 
 .jf-floor-picker label {
-    display: block;
-    text-align: left;
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    gap: 7px;
+    font-size: 14px;
+}
+
+.jf-floor-range {
+    color: var(--jf-lilac);
+    font-variant-numeric: tabular-nums;
 }
 
 .jf-floor-picker input {
-    display: block;
+    grid-column: 1 / -1;
     width: 100%;
     box-sizing: border-box;
-    margin: 8px 0 12px;
-    padding: 6px;
+    padding: 9px 12px;
+    border: 1px solid var(--jf-line);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--jf-fg) 6%, transparent);
+    color: inherit;
     font: inherit;
+    font-size: 20px;
+    font-variant-numeric: tabular-nums;
+}
+
+.jf-floor-picker input:focus-visible {
+    outline: 2px solid var(--jf-mint);
+    outline-offset: 1px;
 }
 
 .jf-floor-picker button {
-    margin-inline-start: 6px;
-    padding: 5px 10px;
+    min-height: 40px;
     border: 1px solid var(--jf-line);
-    border-radius: 7px;
+    border-radius: 10px;
+}
+
+.jf-floor-picker button[type="submit"] {
+    background: linear-gradient(110deg, #afe1da, #d5c9e6);
+    color: #273c50;
+    border-color: transparent;
+    font-weight: 600;
 }
 
 .jf-floor-target {
