@@ -6,7 +6,6 @@
 }
 
 #jf-bar {
-    --jf-lilac: #bda9d9;
     --jf-surface: var(--SmartThemeBlurTintColor, #252528);
     --jf-foam: color-mix(in srgb, var(--jf-fg) 22%, transparent);
     display: flex;
@@ -93,7 +92,7 @@
     transform: translateY(1px);
 }
 @media (hover: hover) {
-    #jf-bar button:enabled:hover {
+    #jf-bar button:enabled:hover:not(.jf-jumps button) {
         box-shadow: inset 0 0 0 1px currentColor;
     }
 }
@@ -141,9 +140,6 @@
     flex: none;
     gap: 2px;
     margin-right: 4px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--jf-lilac) 19%, transparent);
-    box-shadow: inset 0 0 0 1px var(--jf-foam);
 }
 
 #jf-bar .jf-jumps button {
@@ -292,7 +288,7 @@
 }
 
 @media (forced-colors: active) {
-    #jf-bar .jf-settings, #jf-bar .jf-jumps {
+    #jf-bar .jf-settings {
         outline: 1px solid ButtonText;
         outline-offset: -1px;
     }
@@ -328,4 +324,43 @@
     .jf-panel button {
         min-height: 36px;
     }
+}
+
+.jf-floor-picker {
+    width: min(280px, calc(100vw - 20px));
+}
+
+.jf-floor-picker form {
+    padding: 16px;
+    text-align: right;
+}
+
+.jf-floor-picker label {
+    display: block;
+    text-align: left;
+}
+
+.jf-floor-picker input {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 8px 0 12px;
+    padding: 6px;
+    font: inherit;
+}
+
+.jf-floor-picker button {
+    margin-inline-start: 6px;
+    padding: 5px 10px;
+    border: 1px solid var(--jf-line);
+    border-radius: 7px;
+}
+
+.jf-floor-target {
+    animation: jf-floor-flash 1.2s ease-out;
+}
+
+@keyframes jf-floor-flash {
+    from { outline: 2px solid currentColor; outline-offset: -2px; }
+    to { outline: 2px solid transparent; outline-offset: -2px; }
 }

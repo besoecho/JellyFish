@@ -58,6 +58,13 @@ class Server(SimpleHTTPRequestHandler):
         pass
 
     def do_GET(self):
+        if self.path == '/script.js':
+            payload = b'export const showMoreMessages = count => window.loadEarlierFloors(count);'
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/javascript')
+            self.end_headers()
+            self.wfile.write(payload)
+            return
         if self.path == '/fixture':
             payload = HTML.encode()
             self.send_response(200)
@@ -171,6 +178,69 @@ with sync_playwright() as pw:
         box = button.bounding_box()
         assert box and 0 <= box['x'] and box['x'] + box['width'] <= 390
         assert button.evaluate("e=>{const r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return hit===e||e.contains(hit);}")
+
+    jumps = page.locator('.jf-jumps button')
+    assert jumps.evaluate_all("xs=>xs.map(x=>x.title)") == ['跳转到楼层', '当前楼层回顶', '当前楼层到底部', '上一层', '下一层']
+    assert page.locator('.jf-jumps').evaluate('e=>getComputedStyle(e).boxShadow') == 'none'
+
+    # Mimic a truncated conversation whose last three short floors fit together.
+    page.evaluate("""() => {
+        const chat=document.querySelector('#chat');
+        chat.replaceChildren();
+        c.chat=Array(8).fill({});
+        function floor(id) {
+            const e=document.createElement('div');
+            e.className='mes'; e.setAttribute('mesid',id); e.textContent='#'+id;
+            if(id>=5) e.style.height='40px';
+            return e;
+        }
+        for(let i=3;i<8;i++) chat.append(floor(i));
+        chat.scrollTop=0;
+        window.loads=[];
+        window.loadEarlierFloors=async count=>{
+            loads.push(count);
+            const first=Number(chat.firstElementChild.getAttribute('mesid'));
+            for(let i=first-1;i>=first-count;i--) chat.prepend(floor(i));
+        };
+    }""")
+    previous = page.get_by_role('button', name='上一层', exact=True)
+    following = page.get_by_role('button', name='下一层', exact=True)
+    selected = page.locator('.jf-floor-target')
+    previous.click()
+    expect(selected).to_have_attribute('mesid', '2')
+    assert page.evaluate('loads') == [1]
+    picker = page.get_by_role('button', name='跳转到楼层')
+    picker.click()
+    dialog = page.get_by_role('dialog', name='跳转到楼层')
+    field = dialog.get_by_role('textbox')
+    field.fill('8')
+    field.press('Enter')
+    expect(dialog).to_be_visible()
+    field.fill('0')
+    field.press('Enter')
+    expect(dialog).to_have_count(0)
+    expect(selected).to_have_attribute('mesid', '0')
+    assert page.evaluate('loads') == [1, 2]
+    previous.click()
+    expect(selected).to_have_attribute('mesid', '0')
+    following.evaluate('(b)=>{b.click();b.click();}')
+    expect(selected).to_have_attribute('mesid', '2')
+    picker.click()
+    field.fill('5')
+    dialog.get_by_role('button', name='跳转', exact=True).click()
+    expect(selected).to_have_attribute('mesid', '5')
+    for expected in ['6', '7', '7']:
+        following.click()
+        expect(selected).to_have_attribute('mesid', expected)
+    previous.click()
+    expect(selected).to_have_attribute('mesid', '6')
+    picker.click()
+    dialog.get_by_role('button', name='取消').click()
+    expect(dialog).to_have_count(0)
+    expect(selected).to_have_attribute('mesid', '6')
+    page.evaluate("document.querySelector('#chat').scrollTop=510")
+    following.click()
+    expect(selected).to_have_attribute('mesid', '2')
 
     assert not errors, errors
     browser.close()

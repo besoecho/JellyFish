@@ -123,23 +123,106 @@ function renderShortcuts() {
     }
 }
 
-function jump(bottom) {
-    const chat = q('#chat');
-    if (!chat) return;
+// Several short floors can share the same scroll position at the end of a chat.
+let landing;
+function currentFloor(chat) {
+    if (landing && chat.contains(landing.message) && Math.abs(chat.scrollTop - landing.top) < 1) {
+        return landing.message;
+    }
     const bounds = chat.getBoundingClientRect();
     const line = bounds.top + Math.min(70, bounds.height * 0.18);
-    const messages = [...chat.querySelectorAll('.mes[mesid]')];
-    const current = messages.find(element => {
+    return [...chat.querySelectorAll('.mes[mesid]')].find(element => {
         const rect = element.getBoundingClientRect();
         return rect.bottom > line && rect.top < bounds.bottom;
     });
+}
+
+function jump(bottom) {
+    const chat = q('#chat');
+    const current = chat && currentFloor(chat);
     if (!current) return;
+    const bounds = chat.getBoundingClientRect();
     const rect = current.getBoundingClientRect();
     const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     chat.scrollBy({
         top: bottom ? rect.bottom - bounds.bottom : rect.top - bounds.top,
         behavior: reduced ? 'auto' : 'smooth',
     });
+}
+
+function lastFloor(chat) {
+    if (Array.isArray(ctx().chat)) return ctx().chat.length - 1;
+    const messages = chat.querySelectorAll('.mes[mesid]');
+    return messages.length ? Number(messages[messages.length - 1].getAttribute('mesid')) : -1;
+}
+
+let navigation = Promise.resolve();
+function navigate(value, relative = false) {
+    const chat = q('#chat');
+    const chatId = ctx().getCurrentChatId?.();
+    const sameChat = () => chat?.isConnected && chatId === ctx().getCurrentChatId?.();
+    navigation = navigation.then(async () => {
+        if (!sameChat()) return;
+        const current = relative && currentFloor(chat);
+        if (relative && !current) return;
+        const id = relative ? Number(current.getAttribute('mesid')) + value : value;
+        if (!Number.isSafeInteger(id) || id < 0 || id > lastFloor(chat)) return;
+        const selector = `.mes[mesid="${id}"]`;
+        let message = q(selector, chat);
+        if (!message) {
+            // SillyTavern initially renders only the most recent part of a long chat.
+            const { showMoreMessages } = await import('/script.js');
+            if (!sameChat()) return;
+            const first = q('.mes[mesid]', chat);
+            const count = (first ? Number(first.getAttribute('mesid')) : lastFloor(chat) + 1) - id;
+            if (count > 0) await showMoreMessages(count);
+            if (!sameChat()) return;
+            message = q(selector, chat);
+            if (!message) throw new Error();
+        }
+        chat.scrollBy({ top: message.getBoundingClientRect().top - chat.getBoundingClientRect().top, behavior: 'instant' });
+        landing?.message.classList.remove('jf-floor-target');
+        landing = { message, top: chat.scrollTop };
+        message.classList.add('jf-floor-target');
+    }).catch(() => notify('未能加载目标楼层，请重试。', true));
+}
+
+function openFloorPicker() {
+    const chat = q('#chat');
+    const max = chat ? lastFloor(chat) : -1;
+    if (max < 0) return notify('当前聊天还没有楼层。');
+    const dialog = node('dialog', '', 'jf-panel jf-floor-picker');
+    dialog.setAttribute('aria-label', '跳转到楼层');
+    const form = node('form');
+    const label = node('label', `楼层号（0–${max}）`);
+    const input = node('input');
+    input.type = 'text';
+    input.inputMode = 'numeric';
+    input.pattern = '[0-9]+';
+    input.required = true;
+    input.autofocus = true;
+    label.append(input);
+    const cancel = node('button', '取消');
+    cancel.addEventListener('click', () => dialog.close());
+    const submit = node('button', '跳转');
+    submit.type = 'submit';
+    form.append(label, cancel, submit);
+    input.addEventListener('input', () => input.setCustomValidity(''));
+    form.addEventListener('submit', event => {
+        event.preventDefault();
+        const id = Number(input.value);
+        if (!Number.isSafeInteger(id) || id > lastFloor(chat)) {
+            input.setCustomValidity(`请输入 0 到 ${lastFloor(chat)} 之间的楼层号`);
+            input.reportValidity();
+            return;
+        }
+        dialog.close();
+        navigate(id);
+    });
+    dialog.addEventListener('close', () => dialog.remove(), { once: true });
+    dialog.append(form);
+    document.body.append(dialog);
+    dialog.showModal();
 }
 
 function reorder(index, offset) {
@@ -296,12 +379,18 @@ function init() {
     shortcutHost.setAttribute('aria-label', 'JellyFish 快捷功能');
 
     const jumps = node('div', '', 'jf-jumps');
-    for (const [label, icon, bottom] of [['当前楼层回顶', 'fa-solid fa-arrow-up', false], ['当前楼层到底部', 'fa-solid fa-arrow-down', true]]) {
+    for (const [label, icon, action] of [
+        ['跳转到楼层', 'fa-solid fa-hashtag', openFloorPicker],
+        ['当前楼层回顶', 'fa-solid fa-arrow-up', () => jump(false)],
+        ['当前楼层到底部', 'fa-solid fa-arrow-down', () => jump(true)],
+        ['上一层', 'fa-solid fa-angles-up', () => navigate(-1, true)],
+        ['下一层', 'fa-solid fa-angles-down', () => navigate(1, true)],
+    ]) {
         const button = node('button');
         button.title = label;
         button.setAttribute('aria-label', label);
         appendIcon(button, icon);
-        button.addEventListener('click', () => jump(bottom));
+        button.addEventListener('click', action);
         jumps.append(button);
     }
 
