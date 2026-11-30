@@ -17,6 +17,7 @@ html,body{margin:0} #chat{height:240px;overflow-y:auto;border:1px solid #888}
     <div class=mes mesid=0>第一楼层</div>
     <div class=mes mesid=1>第二楼层</div>
 </div>
+<div id=form_sheld><form id=send_form><textarea></textarea></form></div>
 <div id=extensionsMenu>
     <div class=extension_container>
         <div id=alpha_action class="list-group-item flex-container">
@@ -36,7 +37,8 @@ html,body{margin:0} #chat{height:240px;overflow-y:auto;border:1px solid #888}
 <script>
 window.calls=[];
 window.notices=[];
-const c={extensionSettings:{jellyfish:{shortcuts:[{id:'extension_test',source:'extensions',label:'扩展测试',icon:'fa-solid fa-cubes'}]}},saveSettingsDebounced(){this.saved=(this.saved||0)+1;}};
+const c={extensionSettings:{jellyfish:{shortcuts:[{id:'extension_test',source:'extensions',label:'扩展测试',icon:'fa-solid fa-cubes'}]}},saveSettingsDebounced(){this.saved=(this.saved||0)+1;sessionStorage.setItem('settings',JSON.stringify(this.extensionSettings.jellyfish));}};
+Object.assign(c.extensionSettings.jellyfish, JSON.parse(sessionStorage.getItem('settings') || '{}'));
 window.SillyTavern={getContext:()=>c};
 window.toastr={info:(m)=>notices.push(m),error:(m)=>notices.push(m)};
 for(const [id,name] of [['alpha_action','alpha'],['beta_action','beta']]) {
@@ -104,6 +106,18 @@ with sync_playwright() as pw:
 
     page.get_by_role('button', name='JellyFish 设置').click()
     expect(page.locator('.jf-panel[open]')).to_be_visible()
+    placement = page.get_by_role('group', name='横栏位置')
+    expect(page.locator('.jf-settings-panel section > :first-child')).to_have_accessible_name('横栏位置')
+    expect(placement.get_by_label('页面顶部')).to_be_checked()
+    placement.get_by_label('输入框上方').check()
+    expect(page.locator('#jf-bar + #form_sheld')).to_have_count(1)
+    page.reload()
+    expect(page.locator('#jf-bar + #form_sheld')).to_have_count(1)
+    page.get_by_role('button', name='JellyFish 设置').click()
+    expect(placement.get_by_label('输入框上方')).to_be_checked()
+    placement.get_by_label('页面顶部').check()
+    expect(page.locator('#jf-bar + #chat')).to_have_count(1)
+    expect(page.locator('#jf-bar')).to_have_count(1)
     expect(page.locator('.jf-source-title')).to_have_text(['魔法棒', '左下菜单'])
     page.get_by_role('button', name='添加 Alpha 功能').click()
     page.get_by_role('button', name='添加 Beta 功能').click()

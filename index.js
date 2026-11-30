@@ -12,6 +12,7 @@ function db() {
     const value = ctx().extensionSettings.jellyfish ??= { shortcuts: [] };
     if (!Array.isArray(value.shortcuts)) value.shortcuts = [];
     value.shortcuts = value.shortcuts.filter(item => item && typeof item.id === 'string' && item.id && item.source !== 'extensions');
+    if (value.barPosition !== 'composer') value.barPosition = 'top';
     return value;
 }
 
@@ -269,6 +270,39 @@ function listRow(info, showSource, missing = false) {
     return row;
 }
 
+function placeBar() {
+    const chat = q('#chat');
+    if (!chat) return;
+    if (db().barPosition === 'composer') {
+        const composer = q(':scope > :is(#form_sheld, #send_form)', chat.parentElement);
+        if (composer) composer.before(bar);
+        else chat.after(bar);
+    } else {
+        chat.before(bar);
+    }
+}
+
+function positionSetting() {
+    const group = node('fieldset', '', 'jf-position');
+    group.append(node('legend', '横栏位置'));
+    for (const [value, text] of [['top', '页面顶部'], ['composer', '输入框上方']]) {
+        const label = node('label');
+        const input = node('input');
+        input.type = 'radio';
+        input.name = 'jf-bar-position';
+        input.value = value;
+        input.checked = db().barPosition === value;
+        input.addEventListener('change', () => {
+            db().barPosition = value;
+            placeBar();
+            save();
+        });
+        label.append(input, text);
+        group.append(label);
+    }
+    return group;
+}
+
 function openSettings() {
     if (panel?.open) {
         panel.focus();
@@ -296,7 +330,7 @@ function openSettings() {
     const available = node('div', '', 'jf-list');
     const refresh = node('button', '刷新列表', 'jf-refresh');
     availableTitle.append(refresh);
-    body.append(selectedTitle, selected, availableTitle, available);
+    body.append(positionSetting(), selectedTitle, selected, availableTitle, available);
     panel.append(header, body);
 
     function renderPanel() {
@@ -414,7 +448,7 @@ function init() {
     }
 
     bar.append(settingsButton, shortcutHost, jumps);
-    chat.before(bar);
+    placeBar();
     renderShortcuts();
 
     const observer = new MutationObserver(later);
