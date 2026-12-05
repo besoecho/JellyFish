@@ -136,8 +136,8 @@
 .jf-jumps {
     display: flex;
     flex: none;
-    gap: 2px;
-    margin-right: 4px;
+    gap: 0;
+    margin-right: 2px;
 }
 
 #jf-bar .jf-jumps button {
@@ -151,7 +151,7 @@
 }
 
 #jf-bar .jf-jumps button:nth-child(4), #jf-bar .jf-jumps button:nth-child(2) {
-    margin-inline-start: 3px;
+    margin-inline-start: 2px;
 }
 
 #jf-bar .jf-jumps button:nth-last-child(-n+2) {

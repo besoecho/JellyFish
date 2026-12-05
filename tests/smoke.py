@@ -95,8 +95,8 @@ with sync_playwright() as pw:
     expect(page.get_by_role('button', name='当前楼层回顶')).to_be_visible()
     expect(page.get_by_role('button', name='当前楼层到底部')).to_be_visible()
     expect(page.locator('.jf-jumps button svg path')).to_have_count(5)
-    assert page.locator('.jf-jumps').evaluate("e=>getComputedStyle(e).gap") == '2px'
-    assert page.locator('.jf-jumps').evaluate("e=>getComputedStyle(e).marginRight") == '4px'
+    assert page.locator('.jf-jumps').evaluate("e=>getComputedStyle(e).gap") == '0px'
+    assert page.locator('.jf-jumps').evaluate("e=>getComputedStyle(e).marginRight") == '2px'
     assert page.locator('.jf-jumps').evaluate("e=>getComputedStyle(e).borderLeftWidth") == '0px'
     assert page.locator('.jf-shortcuts').evaluate("e=>getComputedStyle(e).gap") == '0px'
     for name in ['当前楼层回顶', '当前楼层到底部']:
