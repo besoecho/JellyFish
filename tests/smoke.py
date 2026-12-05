@@ -101,7 +101,7 @@ with sync_playwright() as pw:
     assert page.locator('.jf-shortcuts').evaluate("e=>getComputedStyle(e).gap") == '0px'
     for name in ['当前楼层回顶', '当前楼层到底部']:
         box = page.get_by_role('button', name=name).bounding_box()
-        assert box['width'] <= 25 and box['height'] <= 25
+        assert box['width'] == 21 and box['height'] <= 25
     assert page.evaluate("c.extensionSettings.jellyfish.shortcuts.length") == 0
 
     page.get_by_role('button', name='JellyFish 设置').click()
@@ -259,4 +259,4 @@ with sync_playwright() as pw:
     browser.close()
 
 server.shutdown()
-print('PASS · wand/options discovery, extension cleanup, duplicate-ID handling, native action clicks, add/remove/reorder, persistence, late loading, missing targets, compact bar, 25px jumps, current-floor jumps')
+print('PASS · wand/options discovery, extension cleanup, duplicate-ID handling, native action clicks, add/remove/reorder, persistence, late loading, missing targets, compact bar, 21px-wide jumps, current-floor jumps')

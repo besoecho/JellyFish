@@ -141,8 +141,8 @@
 }
 
 #jf-bar .jf-jumps button {
-    width: 25px;
-    min-width: 25px;
+    width: 21px;
+    min-width: 21px;
     height: 25px;
     padding: 0;
     display: grid;
@@ -151,7 +151,7 @@
 }
 
 #jf-bar .jf-jumps button:nth-child(4), #jf-bar .jf-jumps button:nth-child(2) {
-    margin-inline-start: 2px;
+    margin-inline-start: 1px;
 }
 
 #jf-bar .jf-jumps button:nth-last-child(-n+2) {
