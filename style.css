@@ -523,3 +523,16 @@
     from { outline: 2px solid currentColor; outline-offset: -2px; }
     to { outline: 2px solid transparent; outline-offset: -2px; }
 }
+
+.jf-watch[open] { display:flex; flex-direction:column; gap:10px; padding:14px; height:min(640px,84dvh); overflow:hidden; }
+.jf-watch header,.jf-watch footer { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.jf-watch header span,.jf-watch small { font-size:12px; }
+.jf-watch details { overflow:auto; flex-shrink:0; max-height:40%; }
+.jf-watch label,.jf-watch article small { display:block; }
+.jf-watch input,.jf-watch textarea { width:100%; box-sizing:border-box; }
+.jf-watch textarea { min-height:48px; resize:vertical; }
+.jf-watch-log { flex:1; min-height:0; overflow:auto; }
+.jf-watch article { margin:8px 0; padding:9px; border-radius:9px; background:var(--SmartThemeQuoteColor, #8882); background:color-mix(in srgb,currentColor 8%,transparent); white-space:pre-wrap; overflow-wrap:anywhere; }
+.jf-watch article small { opacity:.7; margin-bottom:4px; }
+.jf-watch button { padding:5px 9px; }
+.jf-watch .jf-watch-link { padding:0; color:var(--jf-mint); text-decoration:underline; }

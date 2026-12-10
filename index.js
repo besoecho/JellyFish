@@ -447,7 +447,22 @@ function init() {
         jumps.append(button);
     }
 
-    bar.append(settingsButton, shortcutHost, jumps);
+    const spectator = node('button', '', 'jf-spectator');
+    spectator.title = '现场吐槽';
+    spectator.setAttribute('aria-label', spectator.title);
+    appendIcon(spectator, 'fa-solid fa-comment-dots');
+    spectator.addEventListener('click', async () => {
+        const floor = currentFloor(chat);
+        if (!floor || !ctx().getCurrentChatId?.()) return notify('先打开一段聊天。');
+        const id = ctx().getCurrentChatId();
+        try {
+            const { openSpectator } = await import('./spectator.js');
+            if (ctx().getCurrentChatId() === id) openSpectator(Number(floor.getAttribute('mesid')), navigate, node);
+        } catch {
+            notify('吐槽窗口未能打开，请刷新后重试。', true);
+        }
+    });
+    bar.append(settingsButton, spectator, shortcutHost, jumps);
     placeBar();
     renderShortcuts();
 
