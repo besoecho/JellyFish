@@ -36,9 +36,19 @@ export function openSpectator(floor, navigate, node) {
     const header = node('header');
     const close = node('button', '关闭');
     close.onclick = () => dialog.close();
-    header.append(node('strong', '现场吐槽'), node('span', '正在聊 · 第 ' + floor + ' 楼'), close);
-    const config = node('details');
-    config.append(node('summary', '独立 API 设置'));
+    const title = node('strong', '现场吐槽');
+    const subtitle = node('small', '和小水母一起看 · 第 ' + floor + ' 楼');
+    const heading = node('div', '', 'jf-watch-heading');
+    heading.append(title, subtitle);
+    const settingsButton = node('button', 'API 设置');
+    const emblem = node('span', '', 'jf-watch-emblem');
+    emblem.append(node('span', '', 'jf-medusa'));
+    header.append(emblem, heading, settingsButton, close);
+    const config = node('section', '', 'jf-watch-config');
+    const chat = node('section', '', 'jf-watch-chat');
+    const configStatus = node('small');
+    configStatus.setAttribute('role', 'status');
+    config.hidden = true;
     function field(label, type, value, placeholder) {
         const wrap = node('label', label);
         const input = node('input');
@@ -61,17 +71,16 @@ export function openSpectator(floor, navigate, node) {
         picker.value = ids.includes(model.value) ? model.value : '';
         picker.hidden = !ids.length;
     }
-    showModels(keyAddress === address.value ? cachedModels : []);
+    let draftModels = keyAddress === address.value ? cachedModels : [];
+    showModels(draftModels);
     config.append(fetchModels, picker);
     picker.onchange = () => {
         if (!picker.value) return;
-        model.value = settings.watchModel = picker.value;
-        settings.watchAddress = address.value.trim();
-        c.saveSettingsDebounced();
+        model.value = picker.value;
     };
     model.oninput = () => { picker.value = model.value; };
     function clearModels() {
-        cachedModels = [];
+        draftModels = [];
         showModels([]);
     }
     address.oninput = () => { key.value = ''; clearModels(); };
@@ -81,7 +90,7 @@ export function openSpectator(floor, navigate, node) {
         const token = key.value.trim();
         fetchModels.disabled = true;
         try {
-            status.textContent = '正在获取模型…';
+            configStatus.textContent = '正在获取模型…';
             const response = await fetch(endpoint(base, 'models'), {
                 credentials: 'omit', redirect: 'error', signal: controller.signal,
                 headers: token ? { Authorization: 'Bearer ' + token } : {},
@@ -92,16 +101,50 @@ export function openSpectator(floor, navigate, node) {
             if (controller.signal.aborted || address.value.trim() !== base || key.value.trim() !== token) return;
             const ids = [...new Set(data.map(item => item?.id).filter(id => typeof id === 'string' && id.trim()))].sort();
             showModels(ids);
-            keyAddress = settings.watchAddress = base;
-            sessionKey = token;
-            cachedModels = ids;
-            c.saveSettingsDebounced();
-            status.textContent = ids.length ? '已获取 ' + ids.length + ' 个模型' : '列表为空，可手动填写模型名。';
+            draftModels = ids;
+            configStatus.textContent = ids.length ? '已获取 ' + ids.length + ' 个模型' : '列表为空，可手动填写模型名。';
         } catch (error) {
-            if (!controller.signal.aborted) status.textContent = '获取失败：' + error.message + '。也可以手动填写模型名。';
+            if (!controller.signal.aborted) configStatus.textContent = '获取失败：' + error.message + '。也可以手动填写模型名。';
         } finally { fetchModels.disabled = false; }
     };
-    config.open = !address.value || !model.value;
+    const save = node('button', '保存并返回聊天', 'jf-watch-primary');
+    config.append(configStatus, save);
+    let scrollPosition = 0;
+    function switchPage(showSettings) {
+        if (showSettings) scrollPosition = log.scrollTop;
+        config.hidden = !showSettings;
+        chat.hidden = showSettings;
+        title.textContent = showSettings ? 'API 设置' : '现场吐槽';
+        subtitle.textContent = showSettings ? '小水母的独立接口' : '和小水母一起看 · 第 ' + floor + ' 楼';
+        settingsButton.textContent = showSettings ? '返回聊天' : 'API 设置';
+        if (showSettings) {
+            address.value = settings.watchAddress || '';
+            model.value = settings.watchModel || '';
+            key.value = keyAddress === address.value ? sessionKey : '';
+            draftModels = keyAddress === address.value ? cachedModels : [];
+            showModels(draftModels);
+            configStatus.textContent = '';
+        } else {
+            log.scrollTop = scrollPosition;
+            settingsButton.focus();
+        }
+    }
+    settingsButton.onclick = () => switchPage(config.hidden);
+    save.onclick = () => {
+        try {
+            endpoint(address.value, 'chat/completions');
+            if (!model.value.trim()) throw Error('请选择或填写模型名。');
+            settings.watchAddress = keyAddress = address.value.trim();
+            settings.watchModel = model.value.trim();
+            sessionKey = key.value.trim();
+            cachedModels = draftModels;
+            c.saveSettingsDebounced();
+            switchPage(false);
+            status.textContent = '接口设置已保存。';
+        } catch (error) {
+            configStatus.textContent = error instanceof TypeError ? '请填写有效的接口地址。' : error.message;
+        }
+    };
     const log = node('div', '', 'jf-watch-log');
     const status = node('small');
     status.setAttribute('role', 'status');
@@ -112,10 +155,19 @@ export function openSpectator(floor, navigate, node) {
     const first = node('button', '你先说');
     const send = node('button', '发送');
     actions.append(first, send);
-    dialog.append(header, config, log, status, draft, actions);
+    const composer = node('div', '', 'jf-watch-composer');
+    composer.append(draft, actions);
+    send.className = 'jf-watch-primary';
+    const welcome = node('div', '', 'jf-watch-welcome');
+    welcome.append(node('span', '', 'jf-medusa'), node('strong', '这一楼，你怎么看？'),
+        node('small', '发句吐槽，或者点「你先说」让小水母开场。'));
+    if (!history.length) log.append(welcome);
+    chat.append(log, status, composer);
+    dialog.append(header, chat, config);
     let visible = new Set(storyFloors(c.chat).map(row => row.floor));
     function bubble(turn) {
-        const item = node('article');
+        welcome.remove();
+        const item = node('article', '', turn.role === 'user' ? 'jf-watch-user' : 'jf-watch-friend');
         item.append(node('small', (turn.role === 'user' ? '你' : '小水母') + ' · 第 ' + turn.floor + ' 楼'));
         for (const part of turn.content.split(/(第\s*\d+\s*楼)/g)) {
             const match = /^第\s*(\d+)\s*楼$/.exec(part);
@@ -134,16 +186,14 @@ export function openSpectator(floor, navigate, node) {
         if (send.disabled || !same()) return;
         const question = auto ? '你先说' : draft.value.trim();
         if (!question) { draft.focus(); return; }
-        send.disabled = first.disabled = true;
+        if (!settings.watchAddress || !settings.watchModel) {
+            switchPage(true);
+            configStatus.textContent = '先填好接口地址和模型，就可以开聊了。';
+            return;
+        }
+        send.disabled = first.disabled = settingsButton.disabled = true;
         try {
-            const base = address.value.trim().replace(/\/+$/, '');
-            const url = endpoint(base, 'chat/completions');
-            if (!model.value.trim()) throw Error('请选择或填写模型名。');
-            settings.watchAddress = keyAddress = base;
-            settings.watchModel = model.value.trim();
-            sessionKey = key.value.trim();
-            c.saveSettingsDebounced();
-            config.open = false;
+            const url = endpoint(settings.watchAddress, 'chat/completions');
             status.textContent = '小水母正在看剧情…';
             const floors = storyFloors(c.chat);
             visible = new Set(floors.map(row => row.floor));
@@ -174,7 +224,7 @@ export function openSpectator(floor, navigate, node) {
             status.textContent = '';
         } catch (error) {
             if (!controller.signal.aborted) status.textContent = error instanceof TypeError ? '请检查接口地址及浏览器跨域访问设置。' : error.message;
-        } finally { send.disabled = first.disabled = false; }
+        } finally { send.disabled = first.disabled = settingsButton.disabled = false; }
     }
     first.onclick = () => ask(true);
     send.onclick = () => ask(false);
