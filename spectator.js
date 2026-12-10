@@ -1,6 +1,14 @@
 const context = () => SillyTavern.getContext();
 let sessionKey = '';
 let keyAddress = '';
+let cachedModels = [];
+
+function endpoint(address, route) {
+    const url = new URL(address.trim());
+    if (!['https:', 'http:'].includes(url.protocol)) throw Error('请填写有效的中转地址。');
+    url.pathname = url.pathname.replace(/\/+$/, '').replace(/\/chat\/completions$/, '') + '/' + route;
+    return url;
+}
 
 export function storyFloors(chat) {
     const floors = [];
@@ -44,7 +52,55 @@ export function openSpectator(floor, navigate, node) {
     const address = field('接口地址', 'url', settings.watchAddress || '', 'https://…/v1');
     const model = field('模型', 'text', settings.watchModel || '', '模型名称');
     const key = field('API Key（本次打开酒馆期间有效）', 'password', keyAddress === address.value ? sessionKey : '', '按接口需要填写');
-    address.oninput = () => { key.value = ''; };
+    const fetchModels = node('button', '获取模型');
+    const picker = node('select');
+    picker.setAttribute('aria-label', '选择中转模型');
+    function showModels(ids) {
+        picker.replaceChildren(new Option('选择模型…', ''));
+        for (const id of ids) picker.append(new Option(id, id));
+        picker.value = ids.includes(model.value) ? model.value : '';
+        picker.hidden = !ids.length;
+    }
+    showModels(keyAddress === address.value ? cachedModels : []);
+    config.append(fetchModels, picker);
+    picker.onchange = () => {
+        if (!picker.value) return;
+        model.value = settings.watchModel = picker.value;
+        settings.watchAddress = address.value.trim();
+        c.saveSettingsDebounced();
+    };
+    model.oninput = () => { picker.value = model.value; };
+    function clearModels() {
+        cachedModels = [];
+        showModels([]);
+    }
+    address.oninput = () => { key.value = ''; clearModels(); };
+    key.oninput = clearModels;
+    fetchModels.onclick = async () => {
+        const base = address.value.trim();
+        const token = key.value.trim();
+        fetchModels.disabled = true;
+        try {
+            status.textContent = '正在获取模型…';
+            const response = await fetch(endpoint(base, 'models'), {
+                credentials: 'omit', redirect: 'error', signal: controller.signal,
+                headers: token ? { Authorization: 'Bearer ' + token } : {},
+            });
+            if (!response.ok) throw Error('接口返回 ' + response.status);
+            const data = (await response.json()).data;
+            if (!Array.isArray(data)) throw Error('中转未提供兼容的模型列表');
+            if (controller.signal.aborted || address.value.trim() !== base || key.value.trim() !== token) return;
+            const ids = [...new Set(data.map(item => item?.id).filter(id => typeof id === 'string' && id.trim()))].sort();
+            showModels(ids);
+            keyAddress = settings.watchAddress = base;
+            sessionKey = token;
+            cachedModels = ids;
+            c.saveSettingsDebounced();
+            status.textContent = ids.length ? '已获取 ' + ids.length + ' 个模型' : '列表为空，可手动填写模型名。';
+        } catch (error) {
+            if (!controller.signal.aborted) status.textContent = '获取失败：' + error.message + '。也可以手动填写模型名。';
+        } finally { fetchModels.disabled = false; }
+    };
     config.open = !address.value || !model.value;
     const log = node('div', '', 'jf-watch-log');
     const status = node('small');
@@ -81,9 +137,8 @@ export function openSpectator(floor, navigate, node) {
         send.disabled = first.disabled = true;
         try {
             const base = address.value.trim().replace(/\/+$/, '');
-            const url = new URL(base);
-            if (!['http:', 'https:'].includes(url.protocol) || !model.value.trim()) throw Error('请填写兼容 OpenAI 的接口地址和模型名。');
-            if (!url.pathname.endsWith('/chat/completions')) url.pathname += (url.pathname.endsWith('/') ? '' : '/') + 'chat/completions';
+            const url = endpoint(base, 'chat/completions');
+            if (!model.value.trim()) throw Error('请选择或填写模型名。');
             settings.watchAddress = keyAddress = base;
             settings.watchModel = model.value.trim();
             sessionKey = key.value.trim();
