@@ -303,6 +303,31 @@ function positionSetting() {
     return group;
 }
 
+function keyboardSetting() {
+    const group = node('fieldset', '', 'jf-position');
+    group.append(node('legend', '输入框'));
+    const label = node('label');
+    const input = node('input');
+    input.type = 'checkbox';
+    input.checked = db().blurOnSend !== false;
+    input.addEventListener('change', () => {
+        db().blurOnSend = input.checked;
+        save();
+    });
+    label.append(input, '点发送后收起键盘');
+    group.append(label);
+    return group;
+}
+
+function blurAfterSend(event) {
+    if (!event.target.closest?.('#send_but') || ctx().extensionSettings.jellyfish?.blurOnSend === false) return;
+    // The host restores composer focus in its send-button click handler.
+    setTimeout(() => {
+        const active = document.activeElement;
+        if (active?.id === 'send_textarea') active.blur();
+    }, 0);
+}
+
 function openSettings() {
     if (panel?.open) {
         panel.focus();
@@ -330,7 +355,7 @@ function openSettings() {
     const available = node('div', '', 'jf-list');
     const refresh = node('button', '刷新列表', 'jf-refresh');
     availableTitle.append(refresh);
-    body.append(positionSetting(), selectedTitle, selected, availableTitle, available);
+    body.append(positionSetting(), keyboardSetting(), selectedTitle, selected, availableTitle, available);
     panel.append(header, body);
 
     function renderPanel() {
@@ -408,6 +433,7 @@ function init() {
     const chat = q('#chat');
     if (!chat || q('#jf-bar')) return;
 
+    document.addEventListener('click', blurAfterSend, true);
     bar = node('div');
     bar.id = 'jf-bar';
     bar.setAttribute('role', 'toolbar');
