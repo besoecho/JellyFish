@@ -492,6 +492,14 @@ function init() {
     placeBar();
     renderShortcuts();
 
+    const models = q('#model_custom_select');
+    const address = q('#custom_api_url_text');
+    if (models && address) {
+        import('./model-search.js')
+            .then(({ mountModelSearch }) => mountModelSearch(models, address, node))
+            .catch(error => console.warn('小水母模型搜索加载失败', error));
+    }
+
     const observer = new MutationObserver(later);
     for (const source of SOURCES) {
         for (const selector of source.roots) {

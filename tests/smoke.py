@@ -1,4 +1,5 @@
 """Offline Chromium integration test. Requires Python Playwright and Chromium."""
+import json
 import os
 import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -17,7 +18,19 @@ html,body{margin:0} #chat{height:240px;overflow-y:auto;border:1px solid #888}
     <div class=mes mesid=0>第一楼层</div>
     <div class=mes mesid=1>第二楼层</div>
 </div>
-<div id=form_sheld><form id=send_form><textarea></textarea></form></div>
+<div id=form_sheld><form id=send_form><textarea id=send_textarea></textarea><button type=button id=send_but>发送</button></form></div>
+<form id="custom_form">
+    <input id="custom_api_url_text" value="">
+    <input id="custom_model_id" value="original">
+    <div class="flex-container" style="display:flex;flex-wrap:wrap">
+        <select id="model_custom_select">
+            <option value="">None</option>
+            <option>original</option>
+            <option>gemini-flash</option>
+            <option>gemini-pro</option>
+        </select>
+    </div>
+</form>
 <div id=extensionsMenu>
     <div class=extension_container>
         <div id=alpha_action class="list-group-item flex-container">
@@ -37,6 +50,16 @@ html,body{margin:0} #chat{height:240px;overflow-y:auto;border:1px solid #888}
 <script>
 window.calls=[];
 window.notices=[];
+window.modelChanges=[];
+window.sent=[];
+document.querySelector('#send_but').onclick = () => sent.push([
+    document.querySelector('#custom_model_id').value,
+    document.querySelector('#send_textarea').value,
+]);
+document.querySelector('#model_custom_select').onchange = function () {
+    modelChanges.push(this.value);
+    document.querySelector('#custom_model_id').value = this.value;
+};
 const c={extensionSettings:{jellyfish:{shortcuts:[{id:'extension_test',source:'extensions',label:'扩展测试',icon:'fa-solid fa-cubes'}]}},saveSettingsDebounced(){this.saved=(this.saved||0)+1;sessionStorage.setItem('settings',JSON.stringify(this.extensionSettings.jellyfish));}};
 Object.assign(c.extensionSettings.jellyfish, JSON.parse(sessionStorage.getItem('settings') || '{}'));
 window.SillyTavern={getContext:()=>c};
@@ -52,6 +75,9 @@ optionCopies[1].addEventListener('click',()=>calls.push('options'));
 """
 
 
+requests = []
+
+
 class Server(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ROOT), **kwargs)
@@ -60,6 +86,21 @@ class Server(SimpleHTTPRequestHandler):
         pass
 
     def do_GET(self):
+        if self.path.startswith('/api/pricing'):
+            requests.append((self.path, self.headers))
+            payload = json.dumps({
+                'data': [
+                    {'model_name': 'gemini-flash', 'quota_type': 0, 'model_ratio': 0.25, 'completion_ratio': 4},
+                    {'model_name': 'gemini-pro', 'quota_type': 1, 'model_price': 0.01},
+                ],
+                'group_ratio': {'vip': 0.5},
+            }).encode()
+            self.send_response(503 if self.server == server else 200)
+            self.send_header('Content-Type', 'application/json')
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.end_headers()
+            self.wfile.write(payload)
+            return
         if self.path == '/script.js':
             payload = b'export const showMoreMessages = count => window.loadEarlierFloors(count);'
             self.send_response(200)
@@ -255,8 +296,72 @@ with sync_playwright() as pw:
     following.click()
     expect(selected).to_have_attribute('mesid', '2')
 
+    prices = ThreadingHTTPServer(('127.0.0.1', 0), Server)
+    threading.Thread(target=prices.serve_forever, daemon=True).start()
+    site = 'http://127.0.0.1:' + str(prices.server_port)
+    page.locator('#custom_api_url_text').fill(site + '/v1?secret=private')
+    native = page.locator('#model_custom_select')
+    native.evaluate('e => e.replaceChildren(...Array.from(e.options))')
+    search = page.get_by_label('搜索模型')
+    results = page.locator('.jf-model-results')
+    search.fill('FLASH  Gemini')
+    expect(results.locator('button')).to_have_count(1)
+    expect(results).to_contain_text('输入 $0.5 · 输出 $2')
+    assert page.locator('.jf-model-search').evaluate('e => e.scrollWidth <= e.clientWidth')
+    search.press('Enter')
+    page.get_by_label('参考价分组').select_option('vip')
+    expect(results).to_contain_text('输入 $0.25 · 输出 $1')
+    search.fill('gemini')
+    expect(results).to_contain_text('$0.005 / 次')
+    expect(native.locator('option')).to_have_count(4)
+    expect(page.locator('#custom_model_id')).to_have_value('original')
+    assert page.evaluate('modelChanges.length') == 0
+    page.locator('#send_textarea').fill('测试')
+    page.locator('#send_but').click()
+    assert page.evaluate('sent') == [['original', '测试']]
+    assert len(requests) == 1
+    assert requests[0][0] == '/api/pricing'
+    assert not any(name in requests[0][1] for name in ('Cookie', 'Authorization', 'Referer'))
+    prices.shutdown()
+    prices.server_close()
+    results.get_by_text('gemini-flash').click()
+    expect(native).to_have_value('gemini-flash')
+    assert page.evaluate('modelChanges') == ['gemini-flash']
+
+    page.locator('#custom_api_url_text').fill(base + '/v1')
+    native.evaluate("e => e.replaceChildren(new Option('gemini-pro'), new Option('other'))")
+    search.fill('pro')
+    expect(results).to_contain_text('暂无价格')
+    expect(page.get_by_text('本站价目表')).to_have_attribute('href', base + '/pricing')
+    results.get_by_text('gemini-pro').click()
+    expect(page.locator('#custom_model_id')).to_have_value('gemini-pro')
+    assert len(requests) == 2
+    page.locator('#send_but').click()
+    assert page.evaluate('sent.at(-1)') == ['gemini-pro', '测试']
+
+    # A late price response must never overwrite a newer site's list.
+    page.evaluate("""() => {
+        window.fetch = () => new Promise(resolve => {
+            window.finishPrices = () => resolve({ok:true, json:async () => ({
+                data:[{model_name:'gemini-pro',quota_type:1,model_price:99}]
+            })});
+        });
+    }""")
+    search.fill('gemini')
+    expect(results).to_contain_text('查价中')
+    page.locator('#custom_api_url_text').fill(site + '/v1')
+    page.evaluate("""() => {
+        window.fetch = async () => ({ok:true, json:async () => ({
+            data:[{model_name:'gemini-pro',quota_type:1,model_price:7}]
+        })});
+    }""")
+    native.evaluate("e => e.replaceChildren(new Option('gemini-pro'))")
+    search.fill('gemini')
+    expect(results).to_contain_text('$7 / 次')
+    page.evaluate('finishPrices()')
+    expect(results).to_contain_text('$7 / 次')
     assert not errors, errors
     browser.close()
 
 server.shutdown()
-print('PASS · wand/options discovery, extension cleanup, duplicate-ID handling, native action clicks, add/remove/reorder, persistence, late loading, missing targets, compact bar, 21px-wide jumps, current-floor jumps')
+print('PASS · shortcuts, navigation, model search, public pricing, provider changes and send isolation')
