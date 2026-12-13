@@ -579,9 +579,7 @@
     flex: 1 0 100%;
     width: 100%;
     min-width: 0;
-    box-sizing: border-box;
-    margin-bottom: 5px;
-    font-size: 14px;
+    margin: 2px 0 5px;
 }
 
 .jf-model-search [hidden] { display: none !important; }
@@ -590,66 +588,72 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: 6px;
 }
 
 .jf-model-search .text_pole {
-    width: 100%;
+    flex: 1;
     min-width: 0;
+    height: 100%;
+    min-height: 0;
     margin: 0;
+    padding-block: 0;
     box-sizing: border-box;
-    font-size: 16px;
+    font-size: inherit;
 }
 
-.jf-model-search button {
-    padding: 8px 12px;
+.jf-model-search .text_pole::placeholder { font-size: inherit; }
+
+.jf-model-search button,
+.jf-model-search .jf-model-pricing {
     font: inherit;
     color: inherit;
     text-shadow: inherit;
-    background: linear-gradient(105deg, #70c9bc29, #bd9fe129);
-    border: 1px solid var(--SmartThemeBorderColor, #8886);
-    border-radius: 10px;
+    background: transparent;
+    border: 0;
+    padding: 0;
     cursor: pointer;
-    white-space: nowrap;
 }
 
-.jf-model-panel {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 6px;
-    margin-top: 6px;
+.jf-model-search .jf-model-pricing {
+    display: inline-flex;
+    align-items: center;
+    align-self: stretch;
+    flex: none;
+    font-size: .92em;
+    padding: 0 .6em;
+    border: 1px solid var(--SmartThemeBorderColor, #8886);
+    border-radius: 5px;
+    background: #8881;
+    text-decoration: none;
 }
 
-.jf-model-panel a {
-    color: inherit;
-    font-size: 13px;
-    white-space: nowrap;
-    text-decoration: underline;
-    text-underline-offset: 3px;
+.jf-model-search .jf-model-pricing:not([href]) {
+    opacity: .55;
+    cursor: default;
 }
+
+.jf-model-panel { margin-top: 4px; }
+.jf-model-panel .jf-model-line { padding: 3px 4px; }
+.jf-model-panel .jf-model-line button { font-size: .9em; padding: 3px; }
 
 .jf-model-results {
     max-height: min(300px, 36vh);
     overflow: auto;
     overscroll-behavior: contain;
-    border-radius: 10px;
+    border-radius: 6px;
     background: #8881;
 }
 
 .jf-model-results button {
-    display: grid;
+    display: block;
     width: 100%;
     text-align: left;
     white-space: normal;
     overflow-wrap: anywhere;
-    gap: 3px;
-    padding: 9px 10px;
-    min-height: 40px;
-    border: 0;
+    padding: 7px 8px;
+    min-height: 34px;
     border-bottom: 1px solid #8883;
-    border-radius: 0;
-    background: transparent;
 }
 
 .jf-model-results button:is(:hover, :focus-visible) { background: #70c9bc26; }
-.jf-model-results small { opacity: .8; font-size: 12px; }
